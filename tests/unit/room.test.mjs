@@ -20,6 +20,9 @@ async function openWith(topics) {
       queueMicrotask(() => callback(data[path.replace('rooms/ROOMAA/', '')] ?? null));
       return () => {};
     },
+    onStamps(path, callback) {
+      return this.onValue(path, callback);
+    },
     onConnection: () => () => {},
     update: async (values) => void updates.push(values),
   };
@@ -40,4 +43,48 @@ test('候補が今のお題だけなら、出し直しで同じお題を出す',
   const { room, updates } = await openWith([NOW]);
   assert.equal(await room.draw({ reset: true }), 'ok');
   assert.equal(updates[0]['rooms/ROOMAA/round'].text, NOW);
+});
+
+test('切断の予約が通ったあとで切れてつながり直したら、予約を取り直す', async () => {
+  const waiting = []; // 応答を待っている書き込み
+  const calls = [];
+  let connect;
+  const settle = () => new Promise((resolve) => setTimeout(resolve));
+  const request = (name) => new Promise((resolve) => {
+    calls.push(name);
+    waiting.push(resolve);
+  });
+  const store = {
+    uid: 'me',
+    onValue(path, callback) {
+      const value = path.endsWith('/players') ? { me: { name: '私', joinedAt: 1, online: true } } : null;
+      queueMicrotask(() => callback(value));
+      return () => {};
+    },
+    onStamps: () => () => {},
+    onConnection(callback) {
+      connect = callback;
+      return () => {};
+    },
+    setOnDisconnect: () => request('予約'),
+    update: () => request('更新'),
+  };
+  openRoom(store, [], 'ROOMAA', () => {});
+  await settle();
+  connect(true);
+  await settle();
+  waiting.shift()(); // 予約が通る
+  await settle();
+  assert.deepEqual(calls, ['予約', '更新']);
+  connect(false); // ここで切れ、予約は使い切られる
+  connect(true);
+  await settle();
+  waiting.shift()(); // 前の接続で始めた更新の応答
+  await settle();
+  assert.deepEqual(calls, ['予約', '更新', '予約']);
+  waiting.shift()();
+  await settle();
+  waiting.shift()();
+  await settle();
+  assert.deepEqual(calls, ['予約', '更新', '予約', '更新']); // 切れなければ、それ以上は取り直さない
 });

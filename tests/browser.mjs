@@ -69,10 +69,13 @@ export async function answer(page, text) {
   await seeMine(page, text);
 }
 
-// お題の画面に出る、自分が提出した回答の控え
+// お題の下に出ている、裏向きのカードの名前
+export const cardsOf = (page) => page.locator('.boards:not(.is-open) .board-back .board-name').allTextContents();
+
+// 自分の回答が提出済みで、書き直す画面に中身が残っている
 export async function seeMine(page, text) {
-  await page.locator('.mine .board-answer').filter({ hasText: text, visible: true }).waitFor({ timeout: 10000 });
-  await see(page, '提出しました。公開されるまで書き直せます。');
+  await page.getByRole('button', { name: '回答を書き直す' }).waitFor({ timeout: 10000 });
+  await page.waitForFunction((value) => document.querySelector('.typing textarea').value === value, text);
 }
 
 // 始まったあとは、部屋の情報はメニューの中にある

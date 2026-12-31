@@ -14,8 +14,9 @@ export function usesEmulator() {
 }
 
 // どちらの実装も同じ形を返す:
-//   uid, trial, timestamp, get, set, update({パス: 値}), push, remove,
+//   uid, trial, timestamp, stamped, get, set, update({パス: 値}), push, remove,
 //   onValue(path, cb, onError), setOnDisconnect(path, 値), cancelOnDisconnect(path), onConnection(cb)
+//   stamped は「true と、保存先が付ける時刻」。それを並べた場所は onStamps(path, cb, onError) で { キー: 時刻 } として読む
 export async function createStore() {
   const emulator = usesEmulator();
   if (!emulator && !firebaseConfig) {

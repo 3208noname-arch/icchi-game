@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { startServer } from '../server.mjs';
 import {
-  answer, answerClosed, answersOf, collectErrors, join, judge, launch, openAnswer, openPanel, press, see, seeMine, shoot, topicOf, writeText,
+  answer, answerClosed, answersOf, cardsOf, collectErrors, join, judge, launch, openAnswer, openPanel, press, see, seeMine, shoot, topicOf, writeText,
 } from '../browser.mjs';
 import { DISNEY, draw, linesOf } from '../ink-sample.mjs';
 import { heard, listen, LOUD, playWithSounds } from '../sounds.mjs';
@@ -343,7 +343,7 @@ test('回答は受理されてから「提出しました」になり、間に�
   await press(ken, '提出する');
   await see(ken, '送信中です');
   await ken.waitForTimeout(300);
-  assert.equal(await ken.locator('.mine').isVisible(), false);
+  assert.deepEqual(await cardsOf(ken), []);
   assert.equal(await ken.getByText('提出済み').count(), 0);
   assert.equal(await ken.locator('.who summary').textContent(), '2人中0人が提出しました');
   assert.equal(await ken.locator('.answer-screen').isVisible(), true);
@@ -358,7 +358,7 @@ test('回答は受理されてから「提出しました」になり、間に�
   wire.hold();
   await press(ken, '提出する');
   await see(ken, '送信中です');
-  assert.equal(await ken.locator('.mine .board-answer').textContent(), 'ひとつめ');
+  assert.deepEqual(await cardsOf(ken), ['けん']);
   await press(host, '回答を公開する');
   await ken.getByLabel('あなたの回答').waitFor({ state: 'detached' });
   wire.release();
@@ -417,11 +417,8 @@ test('手書きと文字が混ざった3人の回答が、公開と判定まで�
   await draw(ken, DISNEY.slice(8));
   await shoot(ken, '42-answer-ink');
   await press(ken, '提出する');
-  const mine = ken.getByRole('img', { name: 'あなたの手書きの回答' });
-  await mine.waitFor();
+  await answerClosed(ken);
   await see(host, '3人中3人が提出しました');
-  const lines = await linesOf(ken.locator('.mine'));
-  assert.equal(lines.length, DISNEY.length);
   await shoot(ken, '43-ink-submitted');
 
   const kenUid = await direct(ken, 'uid');
@@ -432,23 +429,24 @@ test('手書きと文字が混ざった3人の回答が、公開と判定まで�
 
   // 再読み込みで線が戻り、続きから書き直せる
   await ken.reload();
-  await mine.waitFor();
-  assert.deepEqual(await linesOf(ken.locator('.mine')), lines);
+  const rewrite = ken.getByRole('button', { name: '回答を書き直す' });
+  await rewrite.waitFor();
+  const lines = await linesOf(pad);
+  assert.equal(lines.length, DISNEY.length);
   await openAnswer(ken);
-  assert.deepEqual(await linesOf(pad), lines);
   await draw(ken, [[[100, 600], [900, 600]]]);
   await press(ken, '1つ戻す');
   assert.deepEqual(await linesOf(pad), lines);
   await draw(ken, [[[60, 580], [940, 570]]]);
   await press(ken, '提出する');
   await answerClosed(ken);
-  const rewritten = await linesOf(ken.locator('.mine'));
-  assert.equal(rewritten.length, lines.length + 1);
 
   await press(host, '回答を公開する');
   for (const page of [host, ken, miho]) {
     await page.locator('.is-open').getByRole('img', { name: 'けんさんの手書きの回答' }).waitFor();
-    assert.deepEqual(await linesOf(page.locator('.board-front')), rewritten);
+    const rewritten = await linesOf(page.locator('.board-front'));
+    assert.equal(rewritten.length, lines.length + 1);
+    assert.deepEqual(rewritten.slice(0, -1), lines);
     assert.deepEqual(await answersOf(page), { ホスト: 'ディズニー', けん: '', みほ: 'USJ' });
   }
   await shoot(host, '44-ink-reveal');
@@ -476,7 +474,7 @@ test('手書きと文字が混ざった3人の回答が、公開と判定まで�
   assert.deepEqual(await linesOf(pad), []);
   await draw(ken, DISNEY.slice(0, 2));
   await press(ken, '提出する');
-  await mine.waitFor();
+  await rewrite.waitFor();
   assert.equal(await direct(ken, 'set', `rooms/${roomId}/answers/2/${kenUid}`, { ink: '001001-zzzzz' }), 'ok');
   await press(host, '回答を公開する');
   await see(host, '表示できません');

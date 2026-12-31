@@ -95,6 +95,7 @@ export function createTable(ctx, room, leave) {
   }
 
   function update(s) {
+    boards.measure();
     const phase = viewOf(s);
     state = s;
     const isHost = s.meta.hostUid === s.uid;
@@ -209,7 +210,7 @@ export function createTable(ctx, room, leave) {
   }
 
   function updateProgress(s, phase, isHost) {
-    const count = Object.keys(s.players).length;
+    const count = s.present.length;
     const wait = { lobby: 'ホストが始めるのを待っています。', reveal: 'ホストが判定します。', judged: 'ホストが次のお題を出します。', clear: 'ホストが選んでいます。' };
     let text = isHost ? '' : wait[phase];
     if (phase === 'judged' && s.round.clear) text = 'クリアまでの回数に届きました。';

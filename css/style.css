@@ -5,6 +5,7 @@
   --board: #ffffff;
   --frame: #f2b705;
   --red: #e6392f;
+  --red-deep: #c9281f;
   --blue: #1f4bd8;
   --line: #b4cbc3;
   --marker: 'Yusei Magic', 'Zen Kaku Gothic New', sans-serif;
@@ -92,8 +93,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
   text-decoration: underline;
   text-underline-offset: 4px;
 }
-.btn:hover { filter: brightness(0.92); }
-button[aria-disabled='true'] { opacity: 0.6; cursor: progress; }
+/* 指で押した時は、離したあとも hover が残って色が変わったままになるので付けない */
+@media (hover: hover) {
+  .btn:hover { filter: brightness(0.92); }
+}
 
 .logo { padding: 0; border: 0; background: none; font: 400 1.375rem/1.2 var(--marker); }
 button.logo { min-height: 44px; }
@@ -138,10 +141,7 @@ form > .btn { justify-self: start; }
 .board-answer.is-long { font-size: 1.0625rem; }
 .board-answer.is-blank { color: var(--ink-soft); font: 500 1rem/1.4 var(--body); }
 .board-name { font-size: 0.875rem; line-height: 1.3; }
-.board-status { align-self: center; }
 .board-back { background: var(--frame); }
-.board-back.is-done .board-status { font-weight: 900; }
-.board-back.is-done .board-status::before { content: '✓ '; }
 
 .board-answer.is-ink { width: 100%; }
 .ink { display: block; width: 100%; aspect-ratio: 10 / 7; fill: none; stroke: var(--ink); stroke-width: 2.5px; stroke-linecap: round; stroke-linejoin: round; }
@@ -155,10 +155,20 @@ form > .btn { justify-self: start; }
 .flip .board-answer.is-long { font-size: max(1rem, 9.5cqw); }
 .flip .board-answer.is-blank { font-size: 1rem; }
 .flip .board:has(.is-ink) { padding: 4px 4px 8px; }
-.flip-inner { display: grid; height: 100%; transform-style: preserve-3d; transition: transform 0.7s cubic-bezier(0.3, 0, 0.2, 1.2); }
+.flip { transform-origin: 0 0; }
+.flip-inner { display: grid; height: 100%; transform-style: preserve-3d; }
 .flip-inner > .board { grid-area: 1 / 1; backface-visibility: hidden; }
 .board-front { transform: rotateY(180deg); }
 .is-open .flip-inner { transform: rotateY(180deg); }
+/* 裏面は、小さく並べた時も大きく広げた時も同じ見た目になるように、カードの幅に合わせる */
+.flip .board-back { display: grid; grid-template-rows: none; place-content: center; padding: 3cqw; border: 0; }
+.board-back .board-name { font-size: max(0.75rem, 14cqw); font-weight: 900; line-height: 1.2; }
+
+/* 判定。小さい名前でも白い字が読める濃さにする */
+.is-success .board-front { background: var(--red-deep); }
+.is-fail .board-front { background: var(--blue); }
+:is(.is-success, .is-fail) .board-front :is(.board-answer, .board-name, .zoom-open) { color: #ffffff; }
+:is(.is-success, .is-fail) .ink { stroke: #ffffff; }
 
 /* トップ */
 .home { display: grid; gap: 32px; max-width: 1040px; margin: 0 auto; padding: 32px 16px 48px; }
@@ -194,20 +204,23 @@ form > .btn { justify-self: start; }
 .code { font-weight: 900; letter-spacing: 0.08em; white-space: nowrap; }
 .share-url { padding: 8px 12px; background: var(--board); font-size: 0.9375rem; user-select: all; }
 
-.topic { font-size: 1.5rem; line-height: 1.3; word-break: auto-phrase; }
+.topic { font-size: 1.5rem; line-height: 1.3; }
+.phrase { display: inline-block; } /* お題は文節の間でだけ折り返す */
+.topic-line { display: block; white-space: nowrap; }
 .topic-long { font-size: 1.125rem; }
 
-/* お題の画面。残った高さを全部お題に使い、文字の大きさは js/fit-text.js が決める */
+/* お題の画面。残った高さを全部お題に使い、行の分け方と文字の大きさは js/view-topic.js が決める */
 .room:not([data-phase='lobby']) .room-cols { display: flex; flex: 1 0 auto; flex-direction: column; padding-bottom: 16px; }
 .room[data-phase='answer'] .room-main { display: flex; flex: 1 0 auto; flex-direction: column; gap: 12px; }
 .room[data-phase='answer'] .stage { display: flex; flex: 1 0 auto; flex-direction: column; gap: 12px; }
 .topic-box { position: relative; flex: 1 0 0; min-height: 120px; }
-.topic-big { position: absolute; inset: 50% 0 auto; translate: 0 -50%; line-height: 1.25; text-align: center; word-break: keep-all; }
-.mine { display: flex; align-items: center; gap: 12px; }
-.mine .board { flex: none; width: 116px; min-height: 0; aspect-ratio: 10 / 7; padding: 2px; border-width: 4px; overflow: hidden; }
-.mine .board-answer { font-size: 1.125rem; }
-.mine .board-answer.is-mid { font-size: 0.9375rem; }
-.mine .board-answer.is-long { font-size: 0.6875rem; }
+.topic-big { position: absolute; inset: 50% 0 auto; translate: 0 -50%; text-align: center; }
+/* 提出した人のカード。お題を主役に残すため、人数が多いほど小さくする */
+.room[data-phase='answer'] .boards { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: 100%; max-width: 800px; margin: 0 auto; }
+.room[data-phase='answer'] .flip { flex: none; width: calc((100% - 8px * (var(--cols-small) - 1)) / var(--cols-small)); max-width: 126px; }
+@media (max-height: 740px) {
+  .room[data-phase='answer'] .is-many .board { min-height: min(72cqw, 5.4vh); }
+}
 .who summary { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 44px; cursor: pointer; }
 .who summary::-webkit-details-marker { display: none; }
 .who summary::after { content: ''; width: 8px; height: 8px; border: solid var(--ink); border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); }
@@ -245,7 +258,7 @@ form > .btn { justify-self: start; }
 .answer-head { display: flex; align-items: start; justify-content: space-between; gap: 12px; }
 .answer-head .btn-text { flex: none; }
 .answer-topic { min-width: 0; min-height: 44px; padding: 0; border: 0; background: none; font-size: 1rem; font-weight: 900; line-height: 1.35; text-align: start; }
-.answer-topic span { display: -webkit-box; overflow: hidden; word-break: auto-phrase; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.answer-topic > span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .answer-head button { background: rgb(255 255 255 / 85%); }
 .answer-area { flex: 1 1 0; min-height: 0; }
 /* 「提出する」を大きく取り、残りの幅を3つで等分する。文言が替わっても幅は変わらない */
@@ -258,9 +271,9 @@ form > .btn { justify-self: start; }
 /* 手書きの時、ボタン以外の場所はすべて下の面で受ける */
 .answer.is-ink > :not(.pad) { pointer-events: none; }
 .answer.is-ink button { pointer-events: auto; }
-/* 書いている間は、線がボタンの下を通れるように止めて薄くする */
+/* 書いている間は、線がボタンの下を通れるように反応だけを止める。見た目は変えない */
 .answer.is-drawing button { pointer-events: none; }
-.answer.is-drawing > :not(.pad) { opacity: 0.3; }
+.answer.is-ink .btn:hover { filter: none; } /* ボタンの上で書き終えた時や、押した後に書き始めた時に色が変わらないように */
 .pad {
   position: absolute;
   inset: 0;
@@ -384,6 +397,7 @@ form > .btn { justify-self: start; }
   .home { grid-template-columns: 1.2fr 1fr; gap: 72px; padding-top: 12vh; }
   .room-cols { gap: 56px; padding-top: 24px; }
   .room .boards { grid-template-columns: repeat(var(--cols-wide), minmax(0, 400px)); justify-content: center; gap: 16px; }
+  .room[data-phase='answer'] .room-cols { max-width: min(90vw, 1632px); }
   .topic { font-size: 2rem; }
   .topic-long { font-size: 1.5rem; }
   .answer { padding: 12px 20px 20px; }
@@ -401,6 +415,3 @@ form > .btn { justify-self: start; }
   .judge .btn-big { min-width: 0; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .flip-inner { transition: none; }
-}

@@ -2,7 +2,7 @@
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { deleteApp, initializeApp } from 'firebase/app';
-import { connectDatabaseEmulator, get, getDatabase, goOffline, ref, set, update } from 'firebase/database';
+import { connectDatabaseEmulator, get, getDatabase, goOffline, ref, serverTimestamp, set, update } from 'firebase/database';
 
 const apps = [];
 function client(uid) {
@@ -79,6 +79,23 @@ test('回答は、始まったあとの今のお題に、参加者本人だけ�
   await denied(other.update(answer('other', 1, '部外者')));
   await guest.update(answer('guest', 1, 'ディズニー'));
   await guest.update(answer('guest', 1, 'USJ'));
+});
+
+test('提出の印には、値を変えずに時刻を持たせられる。書き直しでは印に触らなくてよい', async () => {
+  const path = 'rooms/ORDER2';
+  await host.set(`${path}/meta`, { hostUid: 'host', createdAt: 1 });
+  for (const [by, uid] of [[host, 'host'], [guest, 'guest']]) await by.set(`${path}/players/${uid}`, player(uid));
+  await host.set(`${path}/round`, round(1));
+  const stamp = { '.value': true, '.priority': serverTimestamp() };
+  await host.update({ [`${path}/answers/1/host`]: 'A', [`${path}/submitted/1/host`]: stamp });
+  const read = async () => (await get(ref(guest.db, `${path}/submitted/1/host`))).exportVal();
+  const first = await read();
+  assert.equal(first['.value'], true);
+  assert.ok(Math.abs(first['.priority'] - Date.now()) < 60000);
+  await host.set(`${path}/answers/1/host`, 'B');
+  assert.deepEqual(await read(), first);
+  await denied(guest.set(`${path}/answers/1/guest`, 'C')); // 初めての時は、印と一緒でなければ書けない
+  await denied(guest.update({ [`${path}/answers/1/guest`]: 'C', [`${path}/submitted/1/guest`]: Date.now() }));
 });
 
 test('公開前の回答は、本人以外は読めない', async () => {

@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { startServer } from '../server.mjs';
-import { answerClosed, collectErrors, join, launch, openAnswer, press, see, SHOTS, shoot } from '../browser.mjs';
+import { answerClosed, collectErrors, join, launch, openAnswer, press, see, seeMine, SHOTS, shoot } from '../browser.mjs';
 import { DISNEY, KANA, distance, draw, linesOf, smooth, tracePath } from '../ink-sample.mjs';
 
 const PHONE = { width: 375, height: 812 };
@@ -231,6 +231,74 @@ test('画面の隅まで書け、形の違う画面でもゆがまず、フリ�
   await shoot(ken, '55-reveal');
 });
 
+test('書き始めても、途中でも、書き終えても、お題とボタンの見た目は変わらない', { timeout: 60000 }, async (t) => {
+  const { ken } = await setUp(t);
+  await openAnswer(ken);
+  // お題、「お題を見る」、4つのボタンと、それを包む要素の、計算後の見た目すべてと位置。反応を止める指定だけは除く
+  const looks = () => ken.locator('.answer').evaluate((form) => {
+    const parts = [form, ...form.querySelectorAll('.answer-head, .answer-head *, .answer-tools, .answer-tools *')];
+    return parts.flatMap((el, i) => {
+      const label = `${i} ${el.tagName} ${el.textContent}`;
+      const style = getComputedStyle(el);
+      const { x, y, width, height } = el.getBoundingClientRect();
+      const values = [...style].filter((name) => name !== 'pointer-events').map((name) => `${label} ${name}: ${style.getPropertyValue(name)}`);
+      return [`${label} ${[x, y, width, height]}`, ...values];
+    });
+  });
+  const pictures = async () => {
+    const shots = [];
+    for (const part of ['.answer-head', '.answer-tools']) {
+      shots.push((await ken.screenshot({ clip: await ken.locator(part).boundingBox() })).toString('base64'));
+    }
+    return shots;
+  };
+  for (const viewport of [PHONE, PC]) {
+    await ken.setViewportSize(viewport);
+    const middle = [viewport.width / 2, viewport.height / 2];
+    await ken.mouse.move(...middle);
+    await ken.waitForTimeout(200);
+    const look = await looks();
+    let picture = await pictures();
+    assert.ok(look.length > 1000);
+    const same = async (when, withPicture) => {
+      const now = await looks();
+      assert.deepEqual(now.filter((line, i) => line !== look[i]), [], `${viewport.width} ${when}`);
+      assert.equal(now.length, look.length);
+      if (withPicture) assert.ok((await pictures()).every((shot, i) => shot === picture[i]), `${viewport.width} ${when} の画像が違う`);
+    };
+
+    // ボタンから離れた所に書く。画像としても1画素も変わらない
+    await ken.mouse.down();
+    await same('書き始め', true);
+    await ken.mouse.move(middle[0] + 60, middle[1] + 40, { steps: 5 });
+    await same('途中', true);
+    await ken.mouse.up();
+    await same('書き終わり', true);
+
+    // 線がボタンの下を通り、その上で書き終えても変わらない
+    for (const name of ['1つ戻す', '全部消す', '文字で入力', '提出する', 'お題を見る']) {
+      const box = await ken.getByRole('button', { name, exact: true }).boundingBox();
+      await ken.mouse.move(...middle);
+      await ken.mouse.down();
+      await ken.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 5 });
+      await same(`${name}の下を通る途中`);
+      await ken.mouse.up();
+      await same(`${name}の上で書き終わり`);
+    }
+
+    // ボタンを押した直後に書き始めても変わらない
+    await press(ken, '全部消す');
+    await same('押した直後');
+    picture = await pictures();
+    await ken.mouse.move(...middle);
+    await ken.mouse.down();
+    await same('押した後の書き始め', true);
+    await ken.mouse.up();
+    await same('押した後の書き終わり', true);
+    await press(ken, '全部消す');
+  }
+});
+
 test('書き終えた時に線は動いて見えず、点だけが減る', { timeout: 120000 }, async (t) => {
   const { ken } = await setUp(t);
   const pad = ken.locator('.pad');
@@ -406,5 +474,5 @@ test('文字の入力は真ん中に収まり、切り替えてもボタンの�
   assert.equal(await ken.locator('.answer-screen').isVisible(), true);
   await input.press('Enter');
   await answerClosed(ken);
-  await see(ken, '提出しました。公開されるまで書き直せます。');
+  await seeMine(ken, 'うどん');
 });

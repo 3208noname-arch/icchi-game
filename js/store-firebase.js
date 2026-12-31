@@ -24,6 +24,10 @@ export async function createFirebaseStore(config, emulator) {
     get timestamp() {
       return Db.serverTimestamp();
     },
+    // 値は true のまま、時刻は優先度（priority）に持たせる。rules の「true だけ」を変えずに順番を残せる
+    get stamped() {
+      return { '.value': true, '.priority': Db.serverTimestamp() };
+    },
     get: async (path) => (await Db.get(at(path))).val(),
     set: (path, value) => Db.set(at(path), value),
     update: (values) => Db.update(Db.ref(db), values),
@@ -34,6 +38,11 @@ export async function createFirebaseStore(config, emulator) {
     },
     remove: (path) => Db.remove(at(path)),
     onValue: (path, callback, onError) => Db.onValue(at(path), (snap) => callback(snap.val()), onError),
+    onStamps: (path, callback, onError) => Db.onValue(at(path), (snap) => {
+      const stamps = {};
+      snap.forEach((child) => void (stamps[child.key] = child.priority ?? 1));
+      callback(snap.exists() ? stamps : null);
+    }, onError),
     setOnDisconnect: (path, value) => Db.onDisconnect(at(path)).set(value),
     cancelOnDisconnect: (path) => Db.onDisconnect(at(path)).cancel(),
     onConnection: (callback) => Db.onValue(at('.info/connected'), (snap) => callback(snap.val() === true)),

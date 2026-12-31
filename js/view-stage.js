@@ -1,8 +1,7 @@
-import { fitText } from './fit-text.js';
 import { goalLeft } from './logic.js';
-import { splitPhrases } from './phrases.js';
 import { h, toast } from './ui.js';
 import { createAnswer } from './view-answer.js';
+import { fitTopic, topicPhrases } from './view-topic.js';
 
 // お題と、自分の回答と、判定の印。回答中はお題を画面いっぱいに出す
 export function createStage(ctx, room, onSubmitted) {
@@ -56,16 +55,15 @@ export function createStage(ctx, room, onSubmitted) {
   }
 
   function showTopic(round) {
-    title = h('h1', { class: 'topic topic-big', tabindex: -1 },
-      splitPhrases(round.text).flatMap((phrase) => [h('wbr'), phrase]));
+    title = h('h1', { class: 'topic topic-big', tabindex: -1 }, round.text);
     const box = h('div', { class: 'topic-box' }, title);
     answer = createAnswer(ctx, room, round, onSubmitted);
-    el.replaceChildren(goalLine, box, answer.receipt, answer.screen.el);
-    stopFit = fitText(box, title);
+    el.replaceChildren(goalLine, box, answer.screen.el);
+    stopFit = fitTopic(box, title, round.text);
   }
 
   function showResult(text, phase, result) {
-    title = h('h1', { class: `topic ${text.length > 34 ? 'topic-long' : ''}`, tabindex: -1 }, text);
+    title = h('h1', { class: `topic ${text.length > 34 ? 'topic-long' : ''}`, tabindex: -1 }, topicPhrases(text));
     el.replaceChildren(goalLine, title);
     if (phase === 'judged') el.append(mark(result), h('dl', { class: 'score' }));
   }

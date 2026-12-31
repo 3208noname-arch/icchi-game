@@ -10,9 +10,7 @@ export function createWho() {
   return {
     el,
     update(s) {
-      const players = Object.entries(s.players)
-        .sort(([, a], [, b]) => a.joinedAt - b.joinedAt)
-        .map(([uid, { name }]) => [name, hasSubmitted(s, uid)]);
+      const players = s.present.map((uid) => [s.players[uid].name, hasSubmitted(s, uid)]);
       const next = JSON.stringify(players);
       if (next === key) return;
       key = next;

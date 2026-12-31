@@ -25,9 +25,8 @@ export function createRoomSounds(play) {
     }
 
     if (phase !== 'answer' || s.submitted === undefined) return;
-    const players = Object.keys(s.players);
-    const count = players.filter((uid) => hasSubmitted(s, uid)).length;
-    const isComplete = players.length > 0 && count === players.length;
+    const count = s.present.filter((uid) => hasSubmitted(s, uid)).length;
+    const isComplete = count > 0 && count === s.present.length;
     if (counted !== n) {
       counted = n;
       rung = isComplete ? count : 0;

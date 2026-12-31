@@ -1,5 +1,6 @@
 import { addTopicsForm, deckPicker } from './deck-form.js';
 import { DECK_GROUP, sortedHistory } from './logic.js';
+import { hasLeft } from './presence.js';
 import { phaseOf } from './room.js';
 import { createGoal } from './view-goal.js';
 import { button, h, toast } from './ui.js';
@@ -34,13 +35,17 @@ function playersPanel(room) {
   return {
     el,
     update(s, isHost) {
-      const next = JSON.stringify([s.players, s.meta.hostUid, isHost]);
+      const next = JSON.stringify([s.players, s.present, s.meta.hostUid, isHost]);
       if (next === key) return;
       key = next;
-      const players = Object.entries(s.players).sort(([, a], [, b]) => a.joinedAt - b.joinedAt);
-      summary.textContent = `参加者（${players.length}人）`;
-      list.replaceChildren(...players.map(([uid, player]) => {
-        const notes = [uid === s.meta.hostUid && 'ホスト', uid === s.uid && 'あなた', !player.online && '切断中'].filter(Boolean);
+      const { hostUid } = s.meta;
+      const host = s.players[hostUid];
+      // 切れているホストは、人数に入れずに一覧にだけ残す
+      const isHostAway = Boolean(host) && !hasLeft(host) && !s.present.includes(hostUid);
+      summary.textContent = `参加者（${s.present.length}人）`;
+      list.replaceChildren(...(isHostAway ? [hostUid, ...s.present] : s.present).map((uid) => {
+        const player = s.players[uid];
+        const notes = [uid === hostUid && 'ホスト', uid === s.uid && 'あなた', isHostAway && uid === hostUid && '切断中'].filter(Boolean);
         const remove = async () => {
           if (confirm(`${player.name}さんを部屋から外しますか？`)) await room.removePlayer(uid);
         };

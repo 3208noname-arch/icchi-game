@@ -1,11 +1,12 @@
 import { announce, busy, button, explain, h, layer, toast } from './ui.js';
-import { createInkPad, showAnswer } from './view-ink.js';
+import { createInkPad } from './view-ink.js';
+import { topicPhrases } from './view-topic.js';
 import { createTyping } from './view-typing.js';
 
 // 狭い画面では短い表示にする。読み上げ名はいつも長い方
 const labels = (long, short) => [h('span', { class: 'label-long' }, long), h('span', { class: 'label-short' }, short)];
 
-// 1つのお題に対する自分の回答。全画面で書く画面と、お題の画面に出す提出済みの控えを持つ。
+// 1つのお題に対する自分の回答を書く、全画面の画面。
 // 画面を閉じても、手書きと文字の書きかけは両方残る。
 // 出す値は、文字なら文字列、手書きなら { ink: 文字列 }
 export function createAnswer(ctx, room, { n, text: topic }, onSubmitted) {
@@ -30,17 +31,12 @@ export function createAnswer(ctx, room, { n, text: topic }, onSubmitted) {
   const form = h('form', { class: 'answer', novalidate: true },
     pad.el,
     h('div', { class: 'answer-head' },
-      h('button', { type: 'button', class: 'answer-topic', onclick: close }, h('span', {}, topic)),
+      h('button', { type: 'button', class: 'answer-topic', onclick: close }, h('span', {}, topicPhrases(topic))),
       button('お題を見る', close, { class: 'btn-text' })),
     h('div', { class: 'answer-area' }, typing.el),
     pad.note, status,
     h('div', { class: 'answer-tools' }, undo, clear, modeButton, submit));
   const screen = layer(ctx, { class: 'answer-screen', 'aria-label': '回答を書く' }, form);
-
-  const mine = h('span', { class: 'board-answer' });
-  const receipt = h('div', { class: 'mine', hidden: true },
-    h('div', { class: 'board' }, mine),
-    h('p', {}, '提出しました。公開されるまで書き直せます。'));
 
   let mode;
   let saved;
@@ -75,19 +71,13 @@ export function createAnswer(ctx, room, { n, text: topic }, onSubmitted) {
     if (mode === 'text' && !event.target.closest('button')) typing.focus();
   });
 
-  function showSaved(value) {
-    saved = JSON.stringify(value);
-    showAnswer(mine, value, 'あなた');
-    receipt.hidden = false;
-  }
-
   async function send(value) {
     sending = true;
     status.textContent = '送信中です。';
     try {
       await room.answer(n, value);
       status.textContent = '';
-      showSaved(value);
+      saved = JSON.stringify(value);
       screen.close();
       announce('提出しました。');
       onSubmitted();
@@ -132,7 +122,6 @@ export function createAnswer(ctx, room, { n, text: topic }, onSubmitted) {
 
   return {
     screen,
-    receipt,
     open() {
       screen.open();
       followKeyboard();
@@ -147,7 +136,7 @@ export function createAnswer(ctx, room, { n, text: topic }, onSubmitted) {
       // 送信中に届く値は、まだサーバーが受理していない自分の書き込み
       if (sending || !value || JSON.stringify(value) === saved) return;
       restore(value);
-      showSaved(value);
+      saved = JSON.stringify(value);
     },
   };
 }

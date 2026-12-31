@@ -41,10 +41,20 @@ export async function createLocalStore() {
     if (event.persisted) location.reload();
   });
 
+  function onValue(path, callback) {
+    const listener = { path, callback, last: undefined };
+    listeners.add(listener);
+    schedule(0);
+    return () => listeners.delete(listener);
+  }
+
   return {
     uid,
     trial: true,
     get timestamp() {
+      return Date.now();
+    },
+    get stamped() {
       return Date.now();
     },
     get: async (path) => read(path),
@@ -55,12 +65,8 @@ export async function createLocalStore() {
       return value === undefined ? key : commit({ [`${path}/${key}`]: value }).then(() => key);
     },
     remove: (path) => commit({ [path]: null }),
-    onValue(path, callback) {
-      const listener = { path, callback, last: undefined };
-      listeners.add(listener);
-      schedule(0);
-      return () => listeners.delete(listener);
-    },
+    onValue,
+    onStamps: onValue,
     setOnDisconnect: async (path, value) => void onExit.set(path, value),
     cancelOnDisconnect: async (path) => void onExit.delete(path),
     onConnection(callback) {

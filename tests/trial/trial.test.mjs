@@ -190,13 +190,11 @@ test('おためしモードの手書き。タッチで書いている間は画�
   await press(guest, '全部消す');
   await draw(guest, DISNEY);
   await press(guest, '提出する');
-  const mine = guest.getByRole('img', { name: 'あなたの手書きの回答' });
-  await mine.waitFor();
-  const written = await linesOf(guest.locator('.mine'));
-  assert.equal(written.length, DISNEY.length);
+  await answerClosed(guest);
   await guest.reload();
-  await mine.waitFor();
-  assert.deepEqual(await linesOf(guest.locator('.mine')), written);
+  await guest.getByRole('button', { name: '回答を書き直す' }).waitFor();
+  const written = await linesOf(pad);
+  assert.equal(written.length, DISNEY.length);
 
   await host.bringToFront();
   await press(host, '回答を公開する');
