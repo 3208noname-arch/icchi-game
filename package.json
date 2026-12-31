@@ -1,0 +1,18 @@
+{
+  "name": "icchi-game",
+  "private": true,
+  "type": "module",
+  "description": "開発用（公開するサイトはビルド不要）",
+  "scripts": {
+    "start": "node tests/server.mjs",
+    "test:unit": "node --test tests/unit/*.test.mjs",
+    "test:emulator": "firebase emulators:exec --project demo-icchi --only auth,database \"node --test --test-concurrency=1 tests/emulator/*.test.mjs\"",
+    "test:trial": "node --test tests/trial/*.test.mjs",
+    "test": "npm run test:unit && npm run test:emulator && npm run test:trial"
+  },
+  "devDependencies": {
+    "firebase": "13.5.1",
+    "firebase-tools": "14.27.0",
+    "playwright-core": "1.66.1"
+  }
+}
